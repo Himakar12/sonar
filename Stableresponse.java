@@ -1,4 +1,4 @@
-package com.stablespringbootproject.Dto;
+package com.stablespringbootproject.dto;
 
 public class Stableresponse {
 

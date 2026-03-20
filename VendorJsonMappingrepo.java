@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.stablespringbootproject.Entity.Vehicleresponcemapping;
+import com.stablespringbootproject.entity.Vehicleresponcemapping;
 
 public interface VendorJsonMappingrepo extends JpaRepository<Vehicleresponcemapping, Long> {
 

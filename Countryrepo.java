@@ -4,7 +4,7 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.stablespringbootproject.Entity.Countryentity;
+import com.stablespringbootproject.entity.Countryentity;
 
 public interface Countryrepo extends JpaRepository<Countryentity, Long> {
 

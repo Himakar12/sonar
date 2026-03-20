@@ -1,10 +1,10 @@
-package com.stablespringbootproject.Service;
+package com.stablespringbootproject.service;
 
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 
-import com.stablespringbootproject.Entity.Countryserviceentity;
+import com.stablespringbootproject.entity.Countryserviceentity;
 import com.stablespringbootproject.repository.Countryservicerepo;
 
 @Service

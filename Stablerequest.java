@@ -1,19 +1,19 @@
-package com.stablespringbootproject.Dto;
+package temp;
 
-public class Stablerequest {
+public class StableRequest {
 
-	private String vehicleno;
+	private String vehicleNo;
 	private String country;
-	private String vendorname;
-	private String phone_number;
-	private String api_usage_type;
+	private String vendorName;
+	private String phoneNumber;
+	private String apiUsageType;
 
-	public String getVehicleno() {
-		return vehicleno;
+	public String getVehicleNo() {
+		return vehicleNo;
 	}
 
-	public void setVehicleno(String vehicleno) {
-		this.vehicleno = vehicleno;
+	public void setVehicleNo(String vehicleNo) {
+		this.vehicleNo = vehicleNo;
 	}
 
 	public String getCountry() {
@@ -24,28 +24,28 @@ public class Stablerequest {
 		this.country = country;
 	}
 
-	public String getVendorname() {
-		return vendorname;
+	public String getVendorName() {
+		return vendorName;
 	}
 
-	public void setVendorname(String vendorname) {
-		this.vendorname = vendorname;
+	public void setVendorName(String vendorName) {
+		this.vendorName = vendorName;
 	}
 
-	public String getPhone_number() {
-		return phone_number;
+	public String getPhoneNumber() {
+		return phoneNumber;
 	}
 
-	public void setPhone_number(String phone_number) {
-		this.phone_number = phone_number;
+	public void setPhoneNumber(String phoneNumber) {
+		this.phoneNumber = phoneNumber;
 	}
 
-	public String getApi_usage_type() {
-		return api_usage_type;
+	public String getApiUsageType() {
+		return apiUsageType;
 	}
 
-	public void setApi_usage_type(String api_usage_type) {
-		this.api_usage_type = api_usage_type;
+	public void setApiUsageType(String apiUsageType) {
+		this.apiUsageType = apiUsageType;
 	}
 
 }

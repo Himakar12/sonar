@@ -1,4 +1,4 @@
-package com.stablespringbootproject.Entity;
+package com.stablespringbootproject.entity;
 
 import jakarta.persistence.*;
 

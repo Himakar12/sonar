@@ -1,4 +1,4 @@
-package com.stablespringbootproject.Service;
+package com.stablespringbootproject.service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -19,16 +21,16 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import com.stablespringbootproject.Dto.Stablerequest;
-import com.stablespringbootproject.Dto.Stableresponse;
-import com.stablespringbootproject.Dto.VendorRegisterRequest;
-import com.stablespringbootproject.Entity.Countryentity;
-import com.stablespringbootproject.Entity.Countryserviceentity;
-import com.stablespringbootproject.Entity.Requestlocation;
-import com.stablespringbootproject.Entity.Vehicleresponcemapping;
-import com.stablespringbootproject.Entity.Vendorapis;
-import com.stablespringbootproject.Entity.Vendorentity;
-import com.stablespringbootproject.Entity.vehiclerequestmapping;
+import com.stablespringbootproject.dto.Stablerequest;
+import com.stablespringbootproject.dto.Stableresponse;
+import com.stablespringbootproject.dto.VendorRegisterRequest;
+import com.stablespringbootproject.entity.Countryentity;
+import com.stablespringbootproject.entity.Countryserviceentity;
+import com.stablespringbootproject.entity.Requestlocation;
+import com.stablespringbootproject.entity.Vehicleresponcemapping;
+import com.stablespringbootproject.entity.Vendorapis;
+import com.stablespringbootproject.entity.Vendorentity;
+import com.stablespringbootproject.entity.vehiclerequestmapping;
 import com.stablespringbootproject.repository.Countryrepo;
 import com.stablespringbootproject.repository.Countryservicerepo;
 import com.stablespringbootproject.repository.Vehiclerequestmappingrepo;
@@ -38,6 +40,8 @@ import com.stablespringbootproject.repository.Vendorrepo;
 
 @Service
 public class Stableservice {
+
+    private static final Logger logger = LoggerFactory.getLogger(Stableservice.class);
 
     private final RestTemplate restTemplate;
     private final Countryrepo countryRepo;
@@ -83,14 +87,11 @@ public class Stableservice {
                 );
 
                 if (vendorApis == null || vendorApis.isEmpty()) {
-                    System.out.println("No Vendor API rows found for vendorId=" + vendor.getId()
-                            + " apiType=" + stablerequest.getApi_usage_type());
+                    logger.info("No Vendor API rows found for vendorId={} apiType={}", vendor.getId(), stablerequest.getApi_usage_type());
                 } else {
                     for (Vendorapis va : vendorApis) {
-                        System.out.println("Vendor API mapped: apiId=" + va.getApiId()
-                                + " apiUrl=" + va.getApiUrl()
-                                + " httpMethod=" + va.getHttpMethod()
-                                + " contentType=" + va.getContentType());
+                        logger.debug("Vendor API mapped: apiId={} apiUrl={} httpMethod={} contentType={}",
+                                va.getApiId(), va.getApiUrl(), va.getHttpMethod(), va.getContentType());
                     }
                 }
                 Stableresponse response = getVehicleDetailsByVendorRegisteredVehicleAPI(
@@ -102,7 +103,7 @@ public class Stableservice {
                 }
 
             } catch (Exception e) {
-                System.out.println("Service failed for country : " + service.getCountryCode());
+                logger.error("Service failed for country : {}", service.getCountryCode(), e);
                 throw e;
             }
         }
@@ -149,9 +150,8 @@ public class Stableservice {
             Map<String, Object> vendorResponse =
                     callVendor(service, vendorApi, requestMappings, request);
 
-            
-            
-            System.out.println("The response is " + vendorResponse);
+
+            logger.debug("The response is {}", vendorResponse);
 
             if (vendorResponse != null) {
 
@@ -169,29 +169,68 @@ public class Stableservice {
         return null;
     }
 
+    // --- Start of refactored 'callVendor' helper classes and methods ---
+
+    /**
+     * Helper class to hold extracted request parameters.
+     */
+    private static class RequestDetails {
+        Map<String, String> pathVars = new HashMap<>();
+        Map<String, String> queryParams = new HashMap<>();
+        Map<String, String> headersMap = new HashMap<>();
+        Map<String, Object> bodyJson = new HashMap<>();
+
+        public Map<String, String> getPathVars() { return pathVars; }
+        public Map<String, String> getQueryParams() { return queryParams; }
+        public Map<String, String> getHeadersMap() { return headersMap; }
+        public Map<String, Object> getBodyJson() { return bodyJson; }
+    }
+
+    /**
+     * Helper class to hold HttpEntity and HttpMethod together.
+     */
+    private static class HttpEntityAndMethod {
+        final HttpEntity<?> entity;
+        final HttpMethod method;
+
+        HttpEntityAndMethod(HttpEntity<?> entity, HttpMethod method) {
+            this.entity = entity;
+            this.method = method;
+        }
+
+        public HttpEntity<?> getEntity() { return entity; }
+        public HttpMethod getMethod() { return method; }
+    }
+
     private Map<String, Object> callVendor(
             Countryserviceentity service,
             Vendorapis vendorApi,
             List<vehiclerequestmapping> mappings,
             Stablerequest request
     ) {
+        RequestDetails requestDetails = extractRequestDetails(mappings, request);
 
-        // Vendorapis currently stores the relative/full URL in apiUrl
         String url = service.getBaseUrl() + vendorApi.getApiUrl();
+        url = buildResolvedUrl(url, requestDetails, request);
 
-        Map<String, String> pathVars = new HashMap<>();
-        Map<String, String> queryParams = new HashMap<>();
-        Map<String, String> headersMap = new HashMap<>();
-        Map<String, Object> bodyJson = new HashMap<>();
+        HttpHeaders headers = createRequestHeaders(requestDetails.getHeadersMap(), vendorApi);
 
+        HttpEntityAndMethod entityAndMethod = createHttpEntityAndMethod(
+                vendorApi, headers, requestDetails.getBodyJson()
+        );
+
+        logger.info("Calling URL : {} with method {}", url, entityAndMethod.getMethod());
+
+        ResponseEntity<Map> responseEntity =
+                restTemplate.exchange(java.net.URI.create(url), entityAndMethod.getMethod(), entityAndMethod.getEntity(), Map.class);
+
+        return responseEntity.getBody();
+    }
+
+    private RequestDetails extractRequestDetails(List<vehiclerequestmapping> mappings, Stablerequest request) {
+        RequestDetails details = new RequestDetails();
         for (vehiclerequestmapping m : mappings) {
-
-            String value = getValueFromStableRequest(
-                    m.getStableField(),
-                    request,
-                    m.getConstantValue()
-            );
-
+            String value = getValueFromStableRequest(m.getStableField(), request, m.getConstantValue());
             if (value == null) continue;
 
             Requestlocation loc = m.getLocation();
@@ -199,120 +238,117 @@ public class Stableservice {
 
             switch (loc) {
                 case PATH:
-                    pathVars.put(m.getExternalName(), value);
-                    if (m.getExternalName() != null
-                            && m.getExternalName().equalsIgnoreCase("vendorname")) {
-                        System.out.println("PATH var mapped: vendorname=" + value);
-                    }
+                    handlePathParameter(details.pathVars, m.getExternalName(), value);
                     break;
-
                 case QUERY:
-                    queryParams.put(m.getExternalName(), value);
+                    details.queryParams.put(m.getExternalName(), value);
                     break;
-
                 case HEADER:
-                    headersMap.put(m.getExternalName(), value);
+                    details.headersMap.put(m.getExternalName(), value);
                     break;
-
                 case BODY_JSON:
-                    bodyJson.put(m.getExternalName(), value);
+                    details.bodyJson.put(m.getExternalName(), value);
                     break;
             }
         }
+        return details;
+    }
 
-        // Resolve {pathVars} in the URL. If DB mapping is missing, fall back to Stablerequest
-        // for common placeholders (and print when fallback was used).
+    private void handlePathParameter(Map<String, String> pathVars, String externalName, String value) {
+        pathVars.put(externalName, value);
+        if (externalName != null && externalName.equalsIgnoreCase("vendorname")) {
+            logger.debug("PATH var mapped: vendorname={}", value);
+        }
+    }
+
+    private String buildResolvedUrl(String initialUrl, RequestDetails requestDetails, Stablerequest request) {
+        String url = initialUrl;
+        Map<String, String> pathVars = requestDetails.getPathVars();
+        Map<String, String> queryParams = requestDetails.getQueryParams();
+
+        // Path variable resolution
         Pattern templateVarPattern = Pattern.compile("\\{([^}]+)\\}");
         Matcher matcher = templateVarPattern.matcher(url);
         StringBuffer resolvedUrl = new StringBuffer();
         while (matcher.find()) {
             String placeholder = matcher.group(1);
+            logger.debug("Resolving PATH placeholder: '{}'", placeholder);
 
-            System.out.println("Resolving PATH placeholder: '" + placeholder + "'");
-
-            String value = getCaseInsensitive(pathVars, placeholder);
-            boolean resolvedFromMapping = false;
-            boolean resolvedFromFallback = false;
-
-            if (value != null) {
-                resolvedFromMapping = true;
-                System.out.println("Resolved from vehiclerequestmapping (PATH) for '" + placeholder + "' = " + value);
-            }
-
+            String value = getPathVarValue(pathVars, request, placeholder);
             if (value == null) {
-                String p = placeholder.trim().toLowerCase();
-                if (p.equals("vendorname")) {
-                    value = request.getVendorname();
-                    if (value != null) {
-                        resolvedFromFallback = true;
-                        System.out.println("PATH var fallback (not in DB mapping): vendorname=" + value);
-                    }
-                } else if (p.equals("vehiclenumber") || p.equals("vehicleno") || p.equals("vehicle_number")) {
-                    value = request.getVehicleno();
-                    if (value != null) {
-                        resolvedFromFallback = true;
-                        System.out.println("PATH var fallback (not in DB mapping): " + placeholder + "=" + value);
-                    }
-                } else if (p.equals("country") || p.equals("countrycode")) {
-                    value = request.getCountry();
-                    if (value != null) {
-                        resolvedFromFallback = true;
-                        System.out.println("PATH var fallback (not in DB mapping): " + placeholder + "=" + value);
-                    }
-                }
-            }
-
-            if (!resolvedFromMapping && !resolvedFromFallback) {
-                System.out.println("No value resolved for placeholder '" + placeholder + "'.");
-            }
-
-            if (value == null) {
-                System.out.println("Unresolved URL template(s) in: " + url);
-                System.out.println("Available PATH vars from vehiclerequestmapping: " + pathVars);
+                logger.error("Unresolved URL template(s) in: {}", url);
+                logger.error("Available PATH vars from vehiclerequestmapping: {}", pathVars);
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Missing path variable mapping for '" + placeholder + "'. Provide it in vehiclerequestmapping (PATH) or in request payload."
                 );
             }
-
             String encoded = urlEncode(value);
             matcher.appendReplacement(resolvedUrl, Matcher.quoteReplacement(encoded));
         }
         matcher.appendTail(resolvedUrl);
         url = resolvedUrl.toString();
 
-        // At this point, url should have no remaining {templates}
-
+        // Query parameter appending
         if (!queryParams.isEmpty()) {
-
             UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url);
-
             queryParams.forEach(builder::queryParam);
-
             url = builder.toUriString();
         }
+        return url;
+    }
 
+    private String getPathVarValue(Map<String, String> pathVars, Stablerequest request, String placeholder) {
+        String value = getCaseInsensitive(pathVars, placeholder);
+        boolean resolvedFromMapping = (value != null);
+
+        if (value == null) {
+            value = getFallbackPathVarValue(request, placeholder);
+            if (value != null) {
+                logger.debug("PATH var fallback (not in DB mapping): {}={}", placeholder, value);
+            }
+        }
+
+        if (!resolvedFromMapping && value == null) {
+             logger.warn("No value resolved for placeholder '{}'.", placeholder);
+        }
+        return value;
+    }
+
+    private String getFallbackPathVarValue(Stablerequest request, String placeholder) {
+        String p = placeholder.trim().toLowerCase();
+        switch (p) {
+            case "vendorname":
+                return request.getVendorname();
+            case "vehiclenumber":
+            case "vehicleno":
+            case "vehicle_number":
+                return request.getVehicleno();
+            case "country":
+            case "countrycode":
+                return request.getCountry();
+            default:
+                return null;
+        }
+    }
+
+    private HttpHeaders createRequestHeaders(Map<String, String> headersMap, Vendorapis vendorApi) {
         HttpHeaders headers = new HttpHeaders();
-
         headersMap.forEach(headers::add);
 
         if (vendorApi.getContentType() != null && !vendorApi.getContentType().isEmpty()) {
             try {
-                headers.setContentType(
-                        MediaType.parseMediaType(vendorApi.getContentType())
-                );
-            } catch (org.springframework.http.InvalidMediaTypeException
-                     | org.springframework.util.InvalidMimeTypeException ex) {
-                System.out.println("Invalid contentType in vendor_apis for apiId="
-                        + vendorApi.getApiId() + " value='" + vendorApi.getContentType()
-                        + "'. Skipping Content-Type header.");
+                headers.setContentType(MediaType.parseMediaType(vendorApi.getContentType()));
+            } catch (org.springframework.http.InvalidMediaTypeException | org.springframework.util.InvalidMimeTypeException ex) {
+                logger.warn("Invalid contentType in vendor_apis for apiId={} value='{}'. Skipping Content-Type header.",
+                        vendorApi.getApiId(), vendorApi.getContentType());
             }
         }
+        return headers;
+    }
 
-        // FIXED HTTP METHOD HANDLING
-
+    private HttpEntityAndMethod createHttpEntityAndMethod(Vendorapis vendorApi, HttpHeaders headers, Map<String, Object> bodyJson) {
         String httpMethodValue = vendorApi.getHttpMethod();
-
         HttpMethod method;
 
         if (httpMethodValue == null || httpMethodValue.trim().isEmpty()) {
@@ -321,25 +357,23 @@ public class Stableservice {
             try {
                 method = HttpMethod.valueOf(httpMethodValue.trim().toUpperCase());
             } catch (IllegalArgumentException ex) {
+                logger.warn("Invalid HTTP method specified in vendor_apis for apiId={} value='{}'. Defaulting to GET.",
+                        vendorApi.getApiId(), httpMethodValue, ex);
                 method = HttpMethod.GET;
             }
         }
 
         HttpEntity<?> entity;
-
         if (method == HttpMethod.GET) {
             entity = new HttpEntity<>(headers);
         } else {
             entity = new HttpEntity<>(bodyJson, headers);
         }
-
-        System.out.println("Calling URL : " + url + " with method " + method);
-
-        ResponseEntity<Map> responseEntity =
-                restTemplate.exchange(java.net.URI.create(url), method, entity, Map.class);
-
-        return responseEntity.getBody();
+        return new HttpEntityAndMethod(entity, method);
     }
+
+    // --- End of refactored 'callVendor' helper classes and methods ---
+
 
     private String getCaseInsensitive(Map<String, String> map, String key) {
         if (map == null || key == null) return null;
@@ -505,6 +539,8 @@ public class Stableservice {
         jsonMappingRepo.save(mapping);
 
         stableRepo.save(service);
+
+        logger.info("Vendor Registered Successfully");
 
         return "Vendor Registered Successfully";
     }

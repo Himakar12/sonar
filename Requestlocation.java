@@ -1,4 +1,4 @@
-package com.stablespringbootproject.Entity;
+package com.stablespringbootproject.entity;
 
 public enum Requestlocation {
 

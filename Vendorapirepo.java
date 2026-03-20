@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.stablespringbootproject.Entity.Vendorapis;
+import com.stablespringbootproject.entity.Vendorapis;
 
 public interface Vendorapirepo extends JpaRepository<Vendorapis, Long> {
 

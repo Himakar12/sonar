@@ -1,11 +1,11 @@
-package com.stablespringbootproject.Controller;
+package com.stablespringbootproject.controller;
 
 import org.springframework.web.bind.annotation.*;
 
-import com.stablespringbootproject.Dto.VendorRegisterRequest;
-import com.stablespringbootproject.Dto.Stablerequest;
-import com.stablespringbootproject.Dto.Stableresponse;
-import com.stablespringbootproject.Service.Stableservice;
+import com.stablespringbootproject.dto.VendorRegisterRequest;
+import com.stablespringbootproject.dto.Stablerequest;
+import com.stablespringbootproject.dto.Stableresponse;
+import com.stablespringbootproject.service.Stableservice;
 
 @RestController
 @RequestMapping("/stable")
